@@ -1,9 +1,0 @@
-Create a GitHub Actions workflow file at .github/workflows/build-android.yml for the "Crystal Land 3D" TWA game (repository kiranjay159-netizen/crystal-land-3d).
-Requirements:
-- Trigger on workflow_dispatch (manual run from Actions tab).
-- Run on ubuntu-latest.
-- Set up JDK 17, Node.js 20, and Bubblewrap CLI (@bubblewrap/cli).
-- Decode KEYSTORE_BASE64 secret into android/release.keystore.
-- Use KEY_ALIAS, KEY_STORE_PASSWORD, and KEY_PASSWORD secrets to build the Android TWA release AAB (app-release.aab) inside the twa directory.
-- Skip APK generation or only upload app-release.aab as a GitHub Actions artifact named crystal-land-android.
-- Keep YAML valid and ready to commit to the main branch.

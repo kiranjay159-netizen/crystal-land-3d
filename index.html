@@ -1,0 +1,1660 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready" content="landscape">
+  <title>Crystal Land 3D</title>
+  <script type="importmap">
+  {"imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+    "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
+  }}
+  </script>
+  <style>
+    @font-face {
+      font-family: 'LilitaOne';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0b162a;
+      font-family: 'ChakraPetch', system-ui, sans-serif;
+      color: #ffffff;
+    }
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+    }
+
+    .ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      z-index: 10;
+    }
+    .ui-layer.hidden { display: none !important; }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      outline: none;
+      pointer-events: auto;
+      transition: transform 0.1s ease, filter 0.14s ease, box-shadow 0.16s ease;
+    }
+    button:hover { filter: brightness(1.08); }
+    button:active { transform: scale(0.94); filter: brightness(0.96); }
+
+    /* Loading Gate */
+    #boot-loader {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 40%, #163b7a, #081226);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      z-index: 100;
+    }
+    #boot-loader.hidden { display: none; }
+    .loader-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: clamp(32px, 5vw, 52px);
+      letter-spacing: 1px;
+      background: linear-gradient(180deg, #67e8f9 0%, #38bdf8 55%, #facc15 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Home Screen Top Bar: Upper-Middle Coin & Star/Level + Top-Right Icons */
+    .top-bar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+    }
+    .top-bar-spacer { min-width: 0; }
+    .profile-badge {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(180deg, rgba(20, 48, 96, 0.92), rgba(9, 25, 56, 0.92));
+      border: 2px solid #7dd3fc;
+      border-radius: 999px;
+      padding: 4px 12px 4px 5px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    }
+    .avatar-ring {
+      position: relative;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #38bdf8, #1d4ed8);
+      border: 2px solid #fef08a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+    .avatar-crown {
+      position: absolute;
+      top: -11px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 14px;
+      filter: drop-shadow(0 1px 2px rgba(0,0,0,0.8));
+    }
+    .profile-meta { display: flex; flex-direction: column; line-height: 1.1; }
+    .profile-name { font-weight: 700; font-size: 15px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.8); }
+    .profile-status { font-size: 12px; color: #4ade80; font-weight: 700; display: flex; align-items: center; gap: 4px; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; display: inline-block; box-shadow: 0 0 6px #22c55e; }
+    .lv-pill {
+      background: linear-gradient(180deg, #fde047, #eab308);
+      color: #111827;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 8px;
+      margin-left: 4px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+    }
+
+    .currency-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: nowrap;
+      justify-content: center;
+    }
+    .currency-pill {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(180deg, rgba(16, 36, 74, 0.94) 0%, rgba(8, 20, 44, 0.96) 100%);
+      border: 2.5px solid #fde047;
+      border-radius: 999px;
+      padding: 6px 16px;
+      box-shadow: 0 5px 16px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      font-weight: 700;
+      font-size: 17px;
+      color: #ffffff;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85);
+      white-space: nowrap;
+    }
+    .currency-pill.is-star {
+      border-color: #7dd3fc;
+    }
+    .currency-icon {
+      font-size: 20px;
+      line-height: 1;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.65));
+    }
+    .currency-label {
+      font-size: 11px;
+      letter-spacing: 0.6px;
+      color: #bae6fd;
+      text-transform: uppercase;
+    }
+    @keyframes rewardPop {
+      0% { transform: scale(1); border-color: #fde047; box-shadow: 0 0 0 rgba(250, 204, 21, 0); }
+      40% { transform: scale(1.18); border-color: #fde047; box-shadow: 0 0 18px rgba(250, 204, 21, 0.9); }
+      100% { transform: scale(1); }
+    }
+    .is-reward-pop {
+      animation: rewardPop 0.75s ease-out;
+    }
+    .drive-mobile-currency {
+      display: none;
+      align-items: center;
+      gap: 6px;
+    }
+    .finish-reward-banner {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      background: linear-gradient(180deg, rgba(250, 204, 21, 0.22), rgba(217, 119, 6, 0.2));
+      border: 2px solid #fde047;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-weight: 700;
+      font-size: 15px;
+      color: #fef08a;
+      box-shadow: 0 4px 14px rgba(250, 204, 21, 0.25);
+    }
+    .finish-reward-banner strong { color: #ffffff; }
+
+    .top-icon-group { display: flex; gap: 8px; justify-self: end; }
+    .circle-icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #254b8a 0%, #0f1e3a 100%);
+      border: 2.5px solid #93c5fd;
+      color: #fff;
+      font-size: 19px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    }
+    .circle-icon-btn.is-power { background: linear-gradient(180deg, #f87171 0%, #b91c1c 100%); border-color: #fecaca; }
+    .circle-icon-btn.is-muted { opacity: 0.55; filter: grayscale(0.8); }
+
+    /* HOME SCREEN MIDDLE (Horizontal 16:9 Landscape Layout) */
+    .home-middle {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+      padding: 6px 0;
+      min-height: 0;
+    }
+    .home-logo-wrap {
+      position: absolute;
+      top: 2px;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      pointer-events: none;
+    }
+    .home-logo-crown { font-size: clamp(20px, 2.6vw, 28px); line-height: 1; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.7)); }
+    .home-logo-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: clamp(26px, 4.1vw, 50px);
+      line-height: 0.92;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #38bdf8;
+      -webkit-text-stroke: 2px #0f172a;
+      text-shadow: 0 5px 0 #0c4a6e, 0 8px 18px rgba(0,0,0,0.75);
+    }
+    .home-logo-sub {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: clamp(24px, 3.7vw, 44px);
+      line-height: 0.94;
+      color: #f8fafc;
+      -webkit-text-stroke: 2px #0f172a;
+      text-shadow: 0 4px 0 #1e293b, 0 8px 16px rgba(0,0,0,0.75);
+    }
+    .home-logo-sub span { color: #facc15; }
+
+    /* Left side buttons: Coin & Label */
+    .home-left-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      align-items: center;
+      z-index: 2;
+      padding-left: 4px;
+    }
+    .left-circles-row {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      align-items: center;
+    }
+    .red-circle-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .red-circle-btn {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 24%, #fca5a5 0%, #ef4444 45%, #b91c1c 82%, #7f1d1d 100%);
+      border: 3px solid #fef08a;
+      color: #fff;
+      font-size: 25px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.58), inset 0 2px 4px rgba(255, 255, 255, 0.45);
+    }
+    .red-circle-label {
+      font-weight: 700;
+      font-size: 14px;
+      color: #ffffff;
+      text-shadow: 0 2px 5px rgba(0, 0, 0, 0.98);
+      letter-spacing: 0.4px;
+    }
+
+    /* Right side buttons: Settings, Change Car, Background Change, Place */
+    .home-right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: clamp(190px, 21vw, 246px);
+      z-index: 2;
+    }
+    .menu-pill-btn {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 10px 14px;
+      min-height: 52px;
+      border-radius: 14px;
+      border: 2.5px solid #fde68a;
+      background: linear-gradient(180deg, #f87171 0%, #dc2626 48%, #991b1b 100%);
+      color: #ffffff;
+      text-align: left;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55), inset 0 2px 3px rgba(255, 255, 255, 0.35);
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.65);
+    }
+    .menu-pill-btn.is-bg-change {
+      border-color: #fde047;
+      background: linear-gradient(180deg, #ef4444 0%, #dc2626 52%, #991b1b 100%);
+    }
+    .menu-pill-icon {
+      font-size: 24px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
+    }
+    .menu-pill-text strong { display: block; font-size: 15px; line-height: 1.1; letter-spacing: 0.2px; }
+    .menu-pill-text span { display: block; font-size: 11px; opacity: 0.94; color: #fef9c3; }
+
+    /* Bottom Home Bar: Clean unobstructed bottom-left + Bold START CTA on bottom-right */
+    .home-bottom-bar {
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .start-cta-btn {
+      padding: 13px 34px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, #fef08a 0%, #f59e0b 48%, #b45309 100%);
+      border: 3px solid #fef9c3;
+      color: #ffffff;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: clamp(24px, 3vw, 34px);
+      letter-spacing: 1.5px;
+      -webkit-text-stroke: 1px #451a03;
+      text-shadow: 0 3px 0 #78350f, 0 5px 14px rgba(0, 0, 0, 0.65);
+      box-shadow: 0 8px 24px rgba(245, 158, 11, 0.6), inset 0 2px 4px rgba(255, 255, 255, 0.55);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* ================= DRIVING GAMEPLAY HUD ================= */
+    .drive-top-bar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+    }
+    .drive-left-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: flex-start;
+      min-width: 0;
+    }
+    .quick-side-col {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: flex-start;
+    }
+    .quick-side-btn {
+      min-width: 96px;
+      min-height: 38px;
+      padding: 7px 12px;
+      border-radius: 11px;
+      background: linear-gradient(180deg, #2563eb, #1e3a8a);
+      border: 2px solid #bfdbfe;
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.5);
+      text-shadow: 0 1px 2px rgba(0,0,0,0.7);
+    }
+    .quick-side-btn.is-dark {
+      background: linear-gradient(180deg, #334155, #0f172a);
+      border-color: #cbd5e1;
+    }
+
+    .drive-top-center {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .hud-chip {
+      background: rgba(10, 22, 46, 0.9);
+      border: 2px solid rgba(147, 197, 253, 0.72);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-weight: 700;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.45);
+    }
+    .hud-chip.is-frameless {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      padding: 2px 5px;
+      font-size: 15px;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+    }
+    .ping-chip { color: #4ade80; font-size: 13px; }
+
+    /* Right HUD column: Mini-map + Fuel/Distance Panel */
+    .drive-right-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .minimap-box {
+      position: relative;
+      width: 142px;
+      height: 114px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2.5px solid #93c5fd;
+      background: #0f2942;
+      box-shadow: 0 5px 16px rgba(0,0,0,0.55);
+    }
+    .minimap-box canvas { width: 100%; height: 100%; display: block; }
+    .minimap-north {
+      position: absolute;
+      top: 3px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.88);
+      color: #fde047;
+      font-weight: 700;
+      font-size: 11px;
+      padding: 0 6px;
+      border-radius: 6px;
+    }
+
+    .fuel-distance-panel {
+      width: 204px;
+      background: rgba(9, 24, 52, 0.9);
+      border: 2px solid #60a5fa;
+      border-radius: 12px;
+      padding: 8px 10px;
+      box-shadow: 0 5px 16px rgba(0,0,0,0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 13px;
+    }
+    .fd-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .fd-label { color: #bae6fd; font-weight: 700; font-size: 12px; white-space: nowrap; }
+    .fd-val { color: #ffffff; font-weight: 700; white-space: nowrap; }
+    .fd-val.is-gold { color: #fde047; }
+    .fuel-bar-track {
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.18);
+      overflow: hidden;
+      margin: 1px 0;
+    }
+    .fuel-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #22c55e, #86efac);
+      transition: width 0.12s linear;
+    }
+    .phase-badge {
+      align-self: flex-end;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.7px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(250, 204, 21, 0.22);
+      color: #fde047;
+      border: 1px solid rgba(250, 204, 21, 0.55);
+    }
+    .phase-badge.is-night {
+      background: rgba(99, 102, 241, 0.3);
+      color: #c7d2fe;
+      border-color: #818cf8;
+    }
+    .phase-badge.is-offroad {
+      background: rgba(34, 197, 94, 0.28);
+      color: #86efac;
+      border-color: #4ade80;
+    }
+
+    /* Floating Gold Coin Pickup Pop */
+    #coin-pop-float {
+      position: fixed;
+      top: 42%;
+      left: 50%;
+      transform: translate(-50%, 0) scale(0.7);
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 30px;
+      color: #fde047;
+      -webkit-text-stroke: 1.5px #78350f;
+      text-shadow: 0 4px 12px rgba(0, 0, 0, 0.85);
+      pointer-events: none;
+      opacity: 0;
+      z-index: 45;
+    }
+    @keyframes coinPopUp {
+      0% { opacity: 0; transform: translate(-50%, 10px) scale(0.65); }
+      25% { opacity: 1; transform: translate(-50%, -18px) scale(1.18); }
+      100% { opacity: 0; transform: translate(-50%, -58px) scale(0.95); }
+    }
+    #coin-pop-float.is-popping {
+      animation: coinPopUp 0.8s ease-out forwards;
+    }
+
+    /* Bottom Driving Area Wrapper (Hint + Controls Bar) */
+    .drive-bottom-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      pointer-events: none;
+    }
+
+    #controls-hint {
+      background: rgba(9, 20, 42, 0.92);
+      border: 2px solid #facc15;
+      color: #fef08a;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      pointer-events: none;
+      text-align: center;
+      max-width: 94vw;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.55);
+    }
+    #controls-hint.hidden { display: none; }
+
+    /* Drive Bottom Bar: Big Steering Wheel (Left), Utility Controls (Center), Gears + Pedals (Right) */
+    .drive-bottom-bar {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+    }
+    .wheel-zone {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    #steering-wheel {
+      pointer-events: auto;
+      touch-action: none;
+      width: clamp(168px, 19vw, 214px);
+      height: clamp(168px, 19vw, 214px);
+      cursor: grab;
+      filter: drop-shadow(0 10px 20px rgba(0,0,0,0.78));
+      will-change: transform;
+      transition: filter 0.14s ease;
+    }
+    #steering-wheel.is-steering {
+      filter: drop-shadow(0 0 16px rgba(56, 189, 248, 0.72)) drop-shadow(0 10px 20px rgba(0,0,0,0.8));
+    }
+    #steering-wheel:active { cursor: grabbing; }
+
+    .horn-btn {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #1e293b, #0f172a);
+      border: 2.5px solid #fbbf24;
+      color: #fef08a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.2);
+      margin-bottom: 6px;
+    }
+
+    /* Bottom-center bar: Menu | Camera | Frameless Elapsed Time */
+    .drive-center-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 4px;
+      flex-wrap: nowrap;
+    }
+    .drive-round-btn {
+      position: relative;
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #1e3a5f, #0b1930);
+      border: 2.5px solid #cbd5e1;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.2);
+      flex-shrink: 0;
+    }
+    .btn-emoji {
+      font-size: 18px;
+      line-height: 1;
+      filter: drop-shadow(0 1px 2px rgba(0,0,0,0.8));
+    }
+    .btn-sub {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      color: #e2e8f0;
+      line-height: 1;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.9);
+    }
+    .cam-badge {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      background: #2563eb;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 6px;
+      border: 1.5px solid #dbeafe;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+    }
+    .drive-time-box {
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      padding: 4px 8px;
+      text-align: center;
+      min-width: 74px;
+      height: 54px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      box-shadow: none;
+      flex-shrink: 0;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.95);
+    }
+    .drive-time-box strong { display: block; font-size: 20px; line-height: 1.05; }
+    .drive-time-box span { display: block; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: #dbeafe; }
+
+    /* Right-hand Driving Cluster: D/R Forward & Backward Gears + C/A Pedals */
+    .drive-right-controls {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .gear-stack {
+      display: flex;
+      flex-direction: row;
+      gap: 10px;
+      align-items: center;
+    }
+    .gear-btn {
+      min-width: 74px;
+      height: 50px;
+      padding: 4px 10px;
+      border-radius: 13px;
+      color: #fff;
+      border: 2.5px solid rgba(255,255,255,0.82);
+      box-shadow: 0 5px 14px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.3);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      opacity: 0.9;
+    }
+    .gear-main {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 20px;
+      line-height: 1;
+      letter-spacing: 0.5px;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.75);
+    }
+    .gear-sub {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      line-height: 1;
+      color: #f8fafc;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.85);
+    }
+    .gear-btn.is-d {
+      background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+    }
+    .gear-btn.is-r {
+      background: linear-gradient(180deg, #f97316 0%, #dc2626 100%);
+    }
+    .gear-btn.is-selected {
+      opacity: 1;
+      transform: scale(1.06);
+      border-color: #fde047;
+      box-shadow: 0 0 18px rgba(250, 204, 21, 0.85), 0 5px 14px rgba(0,0,0,0.55);
+    }
+
+    /* Pedals: C (Controls ON/OFF), B (Brake), A (Accelerator) */
+    .pedal-zone {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+    }
+    .pedal-c-btn {
+      position: relative;
+      width: 68px;
+      height: 68px;
+      border-radius: 15px;
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 58%, #92400e 100%);
+      border: 3px solid #fef08a;
+      box-shadow: inset 0 2px 6px rgba(255,255,255,0.45), 0 0 14px rgba(250, 204, 21, 0.45), 0 6px 16px rgba(0,0,0,0.65);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 5px 5px;
+      color: #ffffff;
+    }
+    .pedal-c-btn.is-active {
+      background: linear-gradient(180deg, #22c55e 0%, #16a34a 58%, #15803d 100%);
+      border-color: #bbf7d0;
+      box-shadow: inset 0 2px 6px rgba(255,255,255,0.45), 0 0 20px rgba(74, 222, 128, 0.85), 0 6px 16px rgba(0,0,0,0.65);
+    }
+    .c-state-pill {
+      position: absolute;
+      top: -11px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #dc2626;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 8px;
+      border-radius: 999px;
+      border: 1.5px solid #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+    }
+    .pedal-c-btn.is-active .c-state-pill { background: #16a34a; }
+
+    .pedal-b-btn {
+      width: 68px;
+      height: 68px;
+      border-radius: 15px;
+      background: linear-gradient(180deg, #f87171 0%, #dc2626 55%, #991b1b 100%);
+      border: 3px solid #fecaca;
+      box-shadow: inset 0 2px 6px rgba(255,255,255,0.42), 0 0 14px rgba(239, 68, 68, 0.45), 0 6px 16px rgba(0,0,0,0.65);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 5px 5px;
+      color: #ffffff;
+      touch-action: none;
+    }
+    .pedal-b-btn.is-pressed {
+      transform: scale(0.93);
+      background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+      border-color: #fde047;
+      box-shadow: 0 0 22px rgba(239, 68, 68, 0.95);
+    }
+
+    .pedal-a-btn {
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 38% 28%, #38bdf8 0%, #0284c7 60%, #0369a1 100%);
+      border: 3.5px solid #e0f2fe;
+      box-shadow: inset 0 3px 8px rgba(255,255,255,0.48), 0 0 16px rgba(56, 189, 248, 0.55), 0 7px 18px rgba(0,0,0,0.7);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 8px 6px;
+      color: #ffffff;
+      touch-action: none;
+    }
+    .pedal-a-btn.is-locked { opacity: 0.95; }
+    .pedal-a-btn.is-pressed {
+      transform: scale(0.93);
+      background: radial-gradient(circle at 38% 28%, #67e8f9 0%, #06b6d4 62%, #0e7490 100%);
+      border-color: #fde047;
+      box-shadow: 0 0 26px rgba(56, 189, 248, 0.95);
+    }
+    .pedal-dots {
+      display: grid;
+      grid-template-columns: repeat(4, 5px);
+      gap: 3px;
+    }
+    .pedal-dots i {
+      display: block;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #0f172a;
+      box-shadow: inset 0 1px 1px rgba(0,0,0,0.85), 0 1px 0 rgba(255,255,255,0.35);
+    }
+    .pedal-letter {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 26px;
+      line-height: 0.95;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.85);
+    }
+    .pedal-sub {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.7px;
+      line-height: 1;
+      color: #f1f5f9;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.9);
+    }
+
+    /* Floating Friend Nameplates */
+    #friend-nameplates {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 8;
+      overflow: hidden;
+    }
+    .friend-plate {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: rgba(10, 20, 38, 0.82);
+      border: 1.5px solid #fde047;
+      border-radius: 8px;
+      padding: 2px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+    }
+
+    /* Toast Notification */
+    #toast-banner {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(10, 22, 46, 0.94);
+      border: 2px solid #38bdf8;
+      color: #ffffff;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 14px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 60;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+      text-align: center;
+      max-width: 90vw;
+    }
+    #toast-banner.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Modals */
+    #modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 12, 26, 0.72);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    #modal-overlay.hidden { display: none; }
+    .modal-card {
+      width: min(440px, 94vw);
+      max-height: 86dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #13284f, #0a162e);
+      border: 2.5px solid #60a5fa;
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.65);
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .modal-header h2 { font-family: 'LilitaOne', sans-serif; font-size: 24px; color: #fde047; letter-spacing: 0.5px; }
+    .modal-close {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #ef4444;
+      color: #fff;
+      font-weight: 700;
+      font-size: 16px;
+    }
+    .field-label { display: block; font-size: 13px; color: #bae6fd; margin-bottom: 6px; font-weight: 700; }
+    .text-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 2px solid #38bdf8;
+      background: #091326;
+      color: #fff;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+    .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .stat-box {
+      background: rgba(255,255,255,0.08);
+      border-radius: 10px;
+      padding: 8px;
+      text-align: center;
+    }
+    .stat-box span { display: block; font-size: 11px; color: #93c5fd; }
+    .stat-box strong { font-size: 16px; color: #fff; }
+    .card-list { display: flex; flex-direction: column; gap: 8px; }
+    .option-card {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.07);
+      border: 2px solid rgba(147, 197, 253, 0.35);
+      color: #fff;
+      text-align: left;
+    }
+    .option-card.is-selected {
+      background: rgba(37, 99, 235, 0.35);
+      border-color: #fde047;
+    }
+    .car-swatch { width: 34px; height: 34px; border-radius: 9px; border: 2px solid #fff; flex-shrink: 0; }
+    .opt-info { flex: 1; }
+    .opt-info strong { display: block; font-size: 15px; }
+    .opt-info span { display: block; font-size: 12px; color: #cbd5e1; }
+    .opt-tag { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: #1e3a8a; color: #fde047; }
+
+    .friend-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.07);
+      border: 1.5px solid rgba(147, 197, 253, 0.3);
+    }
+    .sub-txt { font-size: 12px; color: #cbd5e1; }
+    .friend-toggle-btn {
+      padding: 7px 12px;
+      border-radius: 9px;
+      background: linear-gradient(180deg, #3b82f6, #1d4ed8);
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .friend-toggle-btn.is-joined { background: linear-gradient(180deg, #22c55e, #15803d); }
+
+    .menu-stack { display: flex; flex-direction: column; gap: 9px; }
+    .menu-item-btn, .primary-btn {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 11px;
+      background: linear-gradient(180deg, #334155, #1e293b);
+      border: 2px solid #94a3b8;
+      color: #fff;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .menu-item-btn.is-green, .primary-btn { background: linear-gradient(180deg, #22c55e, #15803d); border-color: #bbf7d0; }
+    .menu-item-btn.is-blue { background: linear-gradient(180deg, #3b82f6, #1d4ed8); border-color: #bfdbfe; }
+    .menu-item-btn.is-amber { background: linear-gradient(180deg, #f59e0b, #b45309); border-color: #fef08a; }
+    .menu-item-btn.is-red { background: linear-gradient(180deg, #ef4444, #991b1b); border-color: #fecaca; }
+
+    .modal-card.is-wide {
+      width: min(740px, 95vw);
+    }
+
+    /* Location Picture Grid */
+    .loc-pic-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 640px) {
+      .loc-pic-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    .loc-pic-card {
+      display: flex;
+      flex-direction: column;
+      background: rgba(15, 23, 42, 0.85);
+      border: 2.5px solid rgba(147, 197, 253, 0.42);
+      border-radius: 13px;
+      overflow: hidden;
+      color: #fff;
+      text-align: left;
+      padding: 0;
+    }
+    .loc-pic-card.is-selected {
+      border-color: #fde047;
+      box-shadow: 0 0 16px rgba(250, 204, 21, 0.55);
+    }
+    .loc-pic-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #0b162a;
+      overflow: hidden;
+    }
+    .loc-pic-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .loc-pic-badge {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      background: rgba(15, 23, 42, 0.86);
+      color: #fde047;
+      border: 1px solid rgba(250, 204, 21, 0.65);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+    .loc-pic-card.is-selected .loc-pic-badge {
+      background: #eab308;
+      color: #0f172a;
+    }
+    .loc-pic-meta {
+      padding: 7px 9px 8px;
+    }
+    .loc-pic-meta strong {
+      display: block;
+      font-size: 14px;
+      line-height: 1.15;
+    }
+    .loc-pic-meta span {
+      display: block;
+      font-size: 11px;
+      color: #bae6fd;
+      margin-top: 2px;
+    }
+
+    /* 15-Minute Healthy Break Reminder Copy */
+    .reminder-copy {
+      font-size: 15px;
+      line-height: 1.5;
+      color: #f8fafc;
+      background: rgba(30, 58, 138, 0.35);
+      border: 1.5px solid rgba(147, 197, 253, 0.45);
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+    }
+
+    /* 3D Interactive Car Showroom Overlay */
+    #showroom-overlay {
+      justify-content: space-between;
+    }
+    .sr-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+    .sr-back-btn {
+      padding: 9px 16px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #334155, #0f172a);
+      border: 2px solid #93c5fd;
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+    .sr-title-box {
+      text-align: center;
+      background: rgba(9, 22, 46, 0.85);
+      border: 2px solid #60a5fa;
+      border-radius: 14px;
+      padding: 6px 18px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+    }
+    .sr-title-box h2 {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: clamp(18px, 2.5vw, 24px);
+      color: #fde047;
+      line-height: 1.05;
+    }
+    .sr-color-line {
+      font-size: 12px;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 2px;
+      font-weight: 700;
+    }
+    .sr-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1.5px solid #fff;
+      display: inline-block;
+    }
+    .sr-bottom-dock {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      pointer-events: none;
+    }
+    .sr-action-bar {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: rgba(9, 22, 46, 0.9);
+      border: 2px solid #60a5fa;
+      border-radius: 14px;
+      padding: 8px 14px;
+      width: min(760px, 96vw);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+    }
+    .sr-stats {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: #bae6fd;
+    }
+    .sr-stats strong { color: #fff; }
+    .sr-tap-hint {
+      font-size: 12px;
+      color: #fde047;
+      font-weight: 700;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85);
+    }
+    .sr-select-btn {
+      padding: 9px 18px;
+      border-radius: 11px;
+      background: linear-gradient(180deg, #22c55e, #15803d);
+      border: 2px solid #bbf7d0;
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+      box-shadow: 0 4px 12px rgba(34, 197, 94, 0.45);
+    }
+    .sr-select-btn.is-equipped {
+      background: linear-gradient(180deg, #3b82f6, #1d4ed8);
+      border-color: #bfdbfe;
+    }
+    .sr-cards-strip {
+      pointer-events: auto;
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      max-width: 96vw;
+      padding: 4px 2px;
+    }
+    .sr-car-card {
+      flex: 0 0 148px;
+      display: flex;
+      flex-direction: column;
+      background: rgba(10, 22, 46, 0.92);
+      border: 2.5px solid rgba(147, 197, 253, 0.45);
+      border-radius: 12px;
+      padding: 6px;
+      color: #fff;
+      text-align: left;
+      gap: 3px;
+    }
+    .sr-car-card.is-preview {
+      border-color: #38bdf8;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.65);
+    }
+    .sr-car-card.is-active {
+      border-color: #fde047;
+    }
+    .sr-thumb-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #0f2447;
+    }
+    .sr-thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .sr-thumb-fallback {
+      width: 100%;
+      height: 100%;
+    }
+    .sr-color-chip {
+      position: absolute;
+      bottom: 5px;
+      right: 5px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+    }
+    .sr-active-badge {
+      position: absolute;
+      top: 5px;
+      left: 5px;
+      background: #eab308;
+      color: #0f172a;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+    .sr-car-card strong {
+      font-size: 12px;
+      line-height: 1.1;
+    }
+    .sr-car-card span {
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+
+    /* Responsive adjustments for compact & mobile landscape (16:9 horizontal) */
+    @media (max-width: 920px) {
+      .home-right-col { width: 178px; gap: 7px; }
+      .menu-pill-btn { padding: 7px 10px; min-height: 44px; gap: 8px; }
+      .menu-pill-icon { font-size: 20px; }
+      .menu-pill-text strong { font-size: 13px; }
+      .menu-pill-text span { font-size: 10px; }
+      .red-circle-btn { width: 48px; height: 48px; font-size: 20px; }
+      .red-circle-label { font-size: 12px; }
+      .currency-pill { padding: 5px 12px; font-size: 15px; gap: 6px; }
+      .currency-icon { font-size: 17px; }
+      .circle-icon-btn { width: 40px; height: 40px; font-size: 17px; }
+      .minimap-box { width: 116px; height: 92px; }
+      .fuel-distance-panel { width: 174px; font-size: 11px; padding: 6px 8px; }
+      .drive-round-btn { width: 48px; height: 48px; }
+      .horn-btn { width: 48px; height: 48px; }
+      .drive-time-box { min-width: 80px; height: 48px; padding: 4px 8px; }
+      .drive-time-box strong { font-size: 15px; }
+      .gear-btn { min-width: 68px; height: 46px; }
+      .gear-main { font-size: 18px; }
+      .pedal-c-btn, .pedal-b-btn { width: 58px; height: 60px; }
+      .pedal-a-btn { width: 74px; height: 74px; }
+      .pedal-letter { font-size: 23px; }
+    }
+    @media (max-width: 720px) {
+      .drive-top-center { display: none; }
+      .drive-left-stack .quick-side-col { display: none; }
+      .drive-mobile-currency { display: flex; }
+      .drive-mobile-currency .hud-chip { padding: 3px 9px; font-size: 13px; }
+    }
+    @media (max-height: 480px) {
+      .ui-layer {
+        padding: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      }
+      .top-bar { gap: 6px; }
+      .currency-group { gap: 8px; }
+      .currency-pill { padding: 4px 11px; font-size: 14px; gap: 5px; border-width: 2px; }
+      .currency-icon { font-size: 16px; }
+      .lv-pill { font-size: 11px; padding: 1px 6px; }
+      .circle-icon-btn { width: 38px; height: 38px; font-size: 16px; }
+      .home-logo-crown { font-size: 18px; }
+      .home-logo-title { font-size: clamp(22px, 3.6vw, 32px); -webkit-text-stroke: 1.5px #0f172a; text-shadow: 0 3px 0 #0c4a6e, 0 5px 10px rgba(0,0,0,0.7); }
+      .home-logo-sub { font-size: clamp(20px, 3.2vw, 28px); -webkit-text-stroke: 1.5px #0f172a; text-shadow: 0 3px 0 #1e293b, 0 5px 10px rgba(0,0,0,0.7); }
+      .home-left-col { gap: 8px; }
+      .left-circles-row { gap: 8px; }
+      .red-circle-btn { width: 46px; height: 46px; font-size: 20px; border-width: 2.5px; }
+      .red-circle-label { font-size: 12px; }
+      .home-right-col { width: clamp(168px, 22vw, 198px); gap: 6px; }
+      .menu-pill-btn { padding: 5px 10px; min-height: 44px; border-radius: 11px; border-width: 2px; gap: 8px; }
+      .menu-pill-icon { font-size: 19px; }
+      .menu-pill-text strong { font-size: 13px; }
+      .menu-pill-text span { font-size: 10px; }
+      .start-cta-btn { padding: 8px 24px; font-size: 22px; border-radius: 13px; border-width: 2.5px; }
+      .drive-left-stack { gap: 4px; }
+      .quick-side-col { gap: 4px; }
+      .quick-side-btn { padding: 4px 8px; font-size: 11px; min-width: 78px; min-height: 32px; }
+      .drive-right-stack { gap: 4px; }
+      .minimap-box { width: 104px; height: 66px; border-radius: 10px; }
+      .fuel-distance-panel { width: 174px; padding: 4px 7px; gap: 2px; font-size: 10px; }
+      .fd-label { font-size: 10px; }
+      .fuel-bar-track { height: 5px; }
+      .drive-bottom-area { gap: 4px; }
+      .drive-right-controls { gap: 6px; }
+      .gear-stack { gap: 8px; }
+      .gear-btn { min-width: 62px; height: 44px; padding: 3px 6px; border-radius: 10px; }
+      .gear-main { font-size: 17px; }
+      .gear-sub { font-size: 9px; }
+      #steering-wheel { width: 138px; height: 138px; }
+      .horn-btn { width: 46px; height: 46px; margin-bottom: 4px; }
+      .drive-round-btn { width: 46px; height: 46px; }
+      .btn-emoji { font-size: 16px; }
+      .btn-sub { font-size: 8px; }
+      .drive-time-box { min-width: 66px; height: 46px; padding: 2px 6px; }
+      .drive-time-box strong { font-size: 16px; }
+      .drive-time-box span { font-size: 9px; }
+      .pedal-zone { gap: 8px; }
+      .pedal-c-btn, .pedal-b-btn { width: 54px; height: 56px; padding: 6px 4px 3px; }
+      .pedal-a-btn { width: 68px; height: 68px; padding: 8px 6px 4px; }
+      .pedal-letter { font-size: 21px; }
+      .pedal-sub { font-size: 8px; }
+      #controls-hint { font-size: 11px; padding: 4px 10px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="friend-nameplates"></div>
+  <div id="coin-pop-float">+1 🪙</div>
+  <div id="toast-banner"></div>
+
+  <div id="boot-loader">
+    <div class="loader-title">CRYSTAL LAND 3D</div>
+    <div style="color:#bae6fd;font-weight:700;">Loading Nepalese Himalayan Highway...</div>
+  </div>
+
+  <!-- ================= HOME SCREEN (HORIZONTAL 16:9 LANDSCAPE) ================= -->
+  <div id="home-screen" class="ui-layer">
+    <div class="top-bar">
+      <div class="top-bar-spacer"></div>
+
+      <div class="currency-group" aria-label="Stars and Level">
+        <div class="currency-pill is-star" title="Stars and Level">
+          <span class="currency-icon">⭐</span>
+          <span class="js-stars-val">0</span>
+          <span class="lv-pill js-player-level">Lv.1</span>
+        </div>
+      </div>
+
+      <div class="top-icon-group">
+        <button class="circle-icon-btn" id="btn-top-sfx" title="Sound Effects">🔊</button>
+        <button class="circle-icon-btn" id="btn-top-music" title="Music">🎵</button>
+        <button class="circle-icon-btn" id="btn-top-settings" title="Settings">⚙️</button>
+        <button class="circle-icon-btn is-power" id="btn-top-power" title="System">⏻</button>
+      </div>
+    </div>
+
+    <div class="home-middle">
+      <div class="home-logo-wrap">
+        <div class="home-logo-crown">🏁👑🏁</div>
+        <div class="home-logo-title">CRYSTAL</div>
+        <div class="home-logo-sub">LAND <span>3D</span></div>
+      </div>
+
+      <div class="home-left-col">
+        <div class="left-circles-row">
+          <div class="red-circle-wrap">
+            <button class="red-circle-btn" id="btn-left-coin" aria-label="Coin Balance">🪙</button>
+            <span class="red-circle-label">Coin</span>
+          </div>
+          <div class="red-circle-wrap">
+            <button class="red-circle-btn" id="btn-left-label" aria-label="Driver Label">🏷️</button>
+            <span class="red-circle-label">Label</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="home-right-col">
+        <button class="menu-pill-btn" id="btn-right-settings">
+          <span class="menu-pill-icon">👤</span>
+          <span class="menu-pill-text"><strong>Settings</strong><span>Create &amp; Edit Profile</span></span>
+        </button>
+        <button class="menu-pill-btn" id="btn-right-car">
+          <span class="menu-pill-icon">🏎️</span>
+          <span class="menu-pill-text"><strong>Change Car</strong><span>Select New Car</span></span>
+        </button>
+        <button class="menu-pill-btn is-bg-change" id="btn-bg-change">
+          <span class="menu-pill-icon">🖼️</span>
+          <span class="menu-pill-text"><strong>Background Change</strong><span>Change Sky &amp; Backdrop</span></span>
+        </button>
+        <button class="menu-pill-btn" id="btn-right-place">
+          <span class="menu-pill-icon">📍</span>
+          <span class="menu-pill-text"><strong>Place</strong><span>Choose 6 Locations</span></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="home-bottom-bar">
+      <button class="start-cta-btn" id="btn-start-main" data-gate="loading">
+        <span>🏁</span><span>START</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= DRIVING GAMEPLAY HUD ================= -->
+  <div id="drive-hud" class="ui-layer hidden">
+    <div class="drive-top-bar">
+      <div class="drive-left-stack">
+        <div class="profile-badge">
+          <div class="avatar-ring"><span class="avatar-crown">👑</span>🕶️</div>
+          <div class="profile-meta">
+            <div class="profile-name js-player-name">JayaYT</div>
+            <div class="profile-status"><span class="status-dot"></span>Online</div>
+          </div>
+          <span class="lv-pill js-player-level">Lv.1</span>
+        </div>
+        <div class="drive-mobile-currency">
+          <div class="hud-chip js-coin-chip">🪙 <span class="js-coins-val">5</span></div>
+          <div class="hud-chip js-star-chip">⭐ <span class="js-stars-val">0</span></div>
+        </div>
+        <div class="quick-side-col">
+          <button class="quick-side-btn is-dark" id="btn-drive-menu">☰ Menu</button>
+          <button class="quick-side-btn" id="btn-drive-home">🏠 Home</button>
+          <button class="quick-side-btn" id="btn-drive-resume">↻ Resume</button>
+        </div>
+      </div>
+
+      <div class="drive-top-center">
+        <div class="hud-chip is-frameless">🕒 <span id="drive-top-time">00:00</span></div>
+        <div class="hud-chip js-coin-chip">🪙 <span class="js-coins-val">5</span></div>
+        <div class="hud-chip js-star-chip">⭐ <span class="js-stars-val">0</span></div>
+        <div class="hud-chip is-frameless">👥 <span id="drive-players-count">3/4</span></div>
+        <div class="hud-chip ping-chip">📶 52ms</div>
+      </div>
+
+      <div class="drive-right-stack">
+        <div class="minimap-box" title="3 km Navigation Map">
+          <canvas id="minimap-canvas" width="160" height="132"></canvas>
+          <span class="minimap-north">N</span>
+        </div>
+
+        <div class="fuel-distance-panel">
+          <div class="fd-row">
+            <span class="fd-label">Level / Stars</span>
+            <span class="fd-val is-gold" id="hud-level-stars">Lv.1 • ⭐ 0</span>
+          </div>
+          <div class="fd-row">
+            <span class="fd-label">Distance</span>
+            <span class="fd-val is-gold" id="hud-distance">0.00 / 3.0 km</span>
+          </div>
+          <div class="fd-row">
+            <span class="fd-label">Remaining</span>
+            <span class="fd-val" id="hud-remaining">3.00 km left</span>
+          </div>
+          <div class="fd-row">
+            <span class="fd-label">⛽ Fuel</span>
+            <span class="fd-val" id="hud-fuel">100%</span>
+          </div>
+          <div class="fuel-bar-track"><div class="fuel-bar-fill" id="hud-fuel-bar-fill"></div></div>
+          <div class="fd-row">
+            <span class="fd-label">💧 Consumption</span>
+            <span class="fd-val" id="hud-consumption">0.0 L/h</span>
+          </div>
+          <div class="fd-row">
+            <span class="fd-val" id="hud-speed">0 km/h</span>
+            <span class="phase-badge" id="hud-phase-badge">HIMALAYAN DAY</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="drive-bottom-area">
+      <div id="controls-hint" class="hidden">Tap C (or press Space) to turn Driving Controls ON</div>
+
+      <div class="drive-bottom-bar">
+        <div class="wheel-zone">
+          <!-- Big Sporty Racing Steering Wheel -->
+          <svg id="steering-wheel" viewBox="0 0 220 220" aria-label="Steering Wheel">
+            <defs>
+              <linearGradient id="rimGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#3f4754" />
+                <stop offset="45%" stop-color="#111827" />
+                <stop offset="100%" stop-color="#27272a" />
+              </linearGradient>
+              <linearGradient id="spokeGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#f3f4f6" />
+                <stop offset="55%" stop-color="#9ca3af" />
+                <stop offset="100%" stop-color="#4b5563" />
+              </linearGradient>
+              <radialGradient id="hubGrad" cx="40%" cy="35%" r="65%">
+                <stop offset="0%" stop-color="#334155" />
+                <stop offset="100%" stop-color="#090d16" />
+              </radialGradient>
+            </defs>
+            <!-- Outer leather grip ring -->
+            <circle cx="110" cy="110" r="92" fill="none" stroke="url(#rimGrad)" stroke-width="26" />
+            <!-- Crisp metallic highlight ring -->
+            <circle cx="110" cy="110" r="92" fill="none" stroke="#e2e8f0" stroke-width="2.5" opacity="0.72" />
+            <circle cx="110" cy="110" r="79" fill="none" stroke="#0f172a" stroke-width="2" opacity="0.85" />
+            <!-- 12-o'clock red racing top-center marker -->
+            <path d="M102 6 L118 6 L116 30 L104 30 Z" fill="#ef4444" stroke="#fef08a" stroke-width="1.5" rx="2" />
+            <!-- Sculpted 3 metallic spokes -->
+            <path d="M24 102 L78 96 L78 122 L24 116 Z" fill="url(#spokeGrad)" stroke="#111827" stroke-width="2.5" />
+            <path d="M196 102 L142 96 L142 122 L196 116 Z" fill="url(#spokeGrad)" stroke="#111827" stroke-width="2.5" />
+            <path d="M92 134 L128 134 L120 194 L100 194 Z" fill="url(#spokeGrad)" stroke="#111827" stroke-width="2.5" />
+            <!-- Center horn hub & Crystal Land crown -->
+            <circle cx="110" cy="110" r="38" fill="url(#hubGrad)" stroke="#e2e8f0" stroke-width="3.5" />
+            <circle cx="110" cy="110" r="30" fill="none" stroke="#38bdf8" stroke-width="1.5" opacity="0.75" />
+            <text x="110" y="119" text-anchor="middle" font-size="28">👑</text>
+          </svg>
+          <button class="horn-btn" id="btn-horn" title="Horn (H)" aria-label="Horn">
+            <span class="btn-emoji">📯</span>
+            <span class="btn-sub">HORN</span>
+          </button>
+        </div>
+
+        <div class="drive-center-controls">
+          <button class="drive-round-btn" id="btn-three-dot" title="Game Menu" aria-label="Game Menu">
+            <span class="btn-emoji">•••</span>
+            <span class="btn-sub">MENU</span>
+          </button>
+          <button class="drive-round-btn" id="btn-camera" title="Camera Angle (V)" aria-label="Camera Angle">
+            <span class="btn-emoji">📷</span>
+            <span class="btn-sub">CAM</span>
+            <span class="cam-badge" id="cam-mode-badge">3P</span>
+          </button>
+          <div class="drive-time-box">
+            <strong id="drive-bottom-time">00:00</strong>
+            <span>TIME</span>
+          </div>
+        </div>
+
+        <div class="drive-right-controls">
+          <div class="gear-stack" role="group" aria-label="Forward and Backward Gears">
+            <button class="gear-btn is-d is-selected" id="btn-gear-d" aria-label="Drive Forward (D)">
+              <span class="gear-main">▲ D</span>
+              <span class="gear-sub">FWD</span>
+            </button>
+            <button class="gear-btn is-r" id="btn-gear-r" aria-label="Reverse Backward (R)">
+              <span class="gear-main">▼ R</span>
+              <span class="gear-sub">REV</span>
+            </button>
+          </div>
+
+          <div class="pedal-zone">
+            <button class="pedal-c-btn" id="btn-brake-c" title="Controls ON/OFF (C or Space)" aria-label="Controls Toggle C">
+              <span class="c-state-pill" id="c-state-badge">OFF</span>
+              <span class="pedal-dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              <span class="pedal-letter">C</span>
+              <span class="pedal-sub">CTRL</span>
+            </button>
+            <button class="pedal-b-btn" id="btn-brake-b" title="Brake (Hold B or S)" aria-label="Brake B">
+              <span class="pedal-dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              <span class="pedal-letter">B</span>
+              <span class="pedal-sub">BRAKE</span>
+            </button>
+            <button class="pedal-a-btn is-locked" id="btn-accel-a" title="Accelerator (Hold A or W)" aria-label="Accelerator A">
+              <span class="pedal-dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              <span class="pedal-letter">A</span>
+              <span class="pedal-sub">GAS</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 3D CAR SHOWROOM OVERLAY ================= -->
+  <div id="showroom-overlay" class="ui-layer hidden">
+    <div class="sr-top-bar">
+      <button class="sr-back-btn" id="btn-showroom-back">← Home</button>
+      <div class="sr-title-box">
+        <h2 id="showroom-car-title">Crystal GT Crimson</h2>
+        <div class="sr-color-line" id="showroom-car-color">Crimson Red • SUPERCAR</div>
+      </div>
+      <div class="currency-group">
+        <div class="currency-pill"><span>🪙</span><span class="js-coins-val">5</span></div>
+        <div class="currency-pill"><span>⭐</span><span class="js-stars-val">0</span></div>
+      </div>
+    </div>
+
+    <div class="sr-bottom-dock">
+      <div class="sr-tap-hint">Tap directly on the 3D car or choose a car below to select</div>
+      <div class="sr-action-bar">
+        <div class="sr-stats" id="showroom-car-stats"></div>
+        <button class="sr-select-btn" id="btn-showroom-select">SELECT THIS CAR</button>
+      </div>
+      <div class="sr-cards-strip" id="showroom-cards"></div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL OVERLAY ================= -->
+  <div id="modal-overlay" class="hidden">
+    <div class="modal-card" id="modal-content"></div>
+  </div>
+
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>
